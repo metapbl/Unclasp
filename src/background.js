@@ -22,6 +22,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "DOC_START" && sender.frameId === 0) clearDiag(id);
   // 콘텐츠가 영상 광고를 넘겼다 (F12, D088). 배지 글자는 영문 약자 (D053)
   if (msg?.type === "AD_SKIP") flash(id, "SKIP", "#27ae60");
+  if (msg?.type === "AD_START") closeAdTabs(id);
   // Firefox·토르의 평소 숨김. 사용자 시트는 페이지 DOM 에 드러나지 않는다 (D044). 새 것을 넣은 뒤 옛 것을
   // 지워 그 사이에 숨김이 풀리지 않게 한다. 지우기는 넣을 때와 같은 글자여야 한다
   if (msg?.type === "CSS") {
@@ -32,6 +33,27 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return true;
   }
 });
+
+/* ---------- 광고와 함께 열린 새 탭 (F12, D113) ---------- */
+// 재생 단추가 새 탭 광고를 열고 곧바로 영상 광고를 튼다. 영상 광고를 넘길 때 그 탭이 직전에 연 탭을 닫는다.
+// openerTabId 는 tabs 권한 없이 읽히고 noopener 로 연 탭에도 붙는다(Q140). 새 탭 주소는 보지 않는다
+const AD_TAB_WINDOW = 2000;
+const openedTabs = new Map();   // 새 탭 id → [연 탭 id, 생긴 시각]
+chrome.tabs.onCreated.addListener((tab) => {
+  const now = Date.now();
+  for (const [id, [, at]] of openedTabs) if (now - at > AD_TAB_WINDOW) openedTabs.delete(id);
+  if (tab.openerTabId !== undefined) openedTabs.set(tab.id, [tab.openerTabId, now]);
+});
+chrome.tabs.onRemoved.addListener((id) => openedTabs.delete(id));
+
+function closeAdTabs(opener) {
+  const now = Date.now();
+  for (const [id, [o, at]] of openedTabs) {
+    if (o !== opener || now - at > AD_TAB_WINDOW) continue;
+    openedTabs.delete(id);
+    chrome.tabs.remove(id).catch(() => {});
+  }
+}
 
 /* ---------- 진단 상태 ---------- */
 // 탭별 진단 on/off 는 session 의 diag:<tabId> 에 두고 배경만 그 탭을 안다. 콘텐츠는 자기 tabId 를

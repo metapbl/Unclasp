@@ -7,7 +7,7 @@ import vm from "node:vm";
 const SRC = readFileSync("src/common.js", "utf8");
 const ctx = vm.createContext({ URL });
 vm.runInContext(SRC, ctx);
-const { hasContent, hostFromUrl, stable, riskyRegex, isAdSkipText } = ctx;
+const { hasContent, hostFromUrl, stable, riskyRegex, isAdSkipText, isAdLabelText } = ctx;
 
 test("콘텐츠 스크립트가 다시 주입돼 두 번 읽혀도 오류가 없다", () => {
   assert.doesNotThrow(() => vm.runInContext(SRC, ctx));
@@ -72,6 +72,19 @@ test("isAdSkipText: 카운트다운형·광고 명시형 문구는 광고 스킵
 
 test("isAdSkipText: 단독 스킵·인트로·다음 화·빈 글자는 아니다", () => {
   for (const s of ["스킵", "건너뛰기", "Skip", "인트로 건너뛰기", "Skip Intro", "다음 화 5초 후 재생", "5초 후 다음 영상",
-    "Skip in", "광고", "", undefined])
+    "Skip in", "광고", "", undefined, "5초", "5"])
     assert.equal(isAdSkipText(s), false, String(s));
+});
+
+// D112: 광고 글자가 보이는 틀에서는 숫자 카운트다운과 단독 문구도 광고 스킵 단추다
+test("isAdSkipText: 광고 글자가 있는 틀이면 숫자 카운트다운·단독 문구도 참, 그 밖은 그대로 거짓", () => {
+  for (const s of ["5초", " 12 초 ", "5", "건너뛰기", "스킵", "Skip", "skip", "5초 후 스킵"])
+    assert.equal(isAdSkipText(s, true), true, s);
+  for (const s of ["인트로 건너뛰기", "Skip Intro", "다음 화", "광고", "", undefined])
+    assert.equal(isAdSkipText(s, true), false, String(s));
+});
+
+test("isAdLabelText: 글자가 정확히 광고 표시일 때만 참", () => {
+  for (const s of ["광고", " AD ", "Ad", "ad", "Advertisement"]) assert.equal(isAdLabelText(s), true, s);
+  for (const s of ["광고 문의", "광고 건너뛰기", "Add", "ADS", "", undefined]) assert.equal(isAdLabelText(s), false, String(s));
 });

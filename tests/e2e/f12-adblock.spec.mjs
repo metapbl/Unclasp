@@ -231,6 +231,23 @@ test.describe("F12 공용 스킵 단추 판정", () => {
     await untouched(page, ".ad-body video");
   });
 
+  // D112: 틀에 "광고" 글자가 보이면 숫자 카운트다운·단독 문구 단추도 광고 단추다
+  for (const btn of [`<span>광고</span><button>5초</button>`, `<span>광고</span><button>건너뛰기</button>`])
+  test(`${btn} 가 있는 틀의 광고 video 는 끝까지 감긴다`, async ({ open }) => {
+    const page = await open(layer(btn));
+    await page.click("p");
+    await playAd(page, ".ad-body video", "");
+    await expect.poll(() => video(page, ".ad-body video").then((x) => x.ended)).toBe(true);
+  });
+
+  for (const btn of [`<button>5초</button>`, `<button>건너뛰기</button>`, `<span style="display:none">광고</span><button>5초</button>`])
+  test(`광고 글자가 보이지 않는 틀의 ${btn} 단추는 광고 표식이 아니다`, async ({ open }) => {
+    const page = await open(layer(btn));
+    await page.click("p");
+    await playAd(page, ".ad-body video", "");
+    await untouched(page, ".ad-body video");
+  });
+
   // D087·D109: 감기가 막히면 1초 뒤 풀고 그대로 둔다. 단추는 누르지 않는다
   test("공용 판정에 걸린 광고인데 감기가 먹지 않으면 1초 뒤 음소거·가림이 풀리고 단추는 눌리지 않는다", async ({ open }) => {
     const page = await open(layer(`<button onclick="this.dataset.hit = 1">5초 후 스킵</button>`));
@@ -239,6 +256,38 @@ test.describe("F12 공용 스킵 단추 판정", () => {
     await expect.poll(() => video(page, ".ad-body video")).toMatchObject({ muted: true, filter: "brightness(0)" });
     await expect.poll(() => video(page, ".ad-body video"), { timeout: 3000 }).toMatchObject({ muted: false, filter: "none", ended: false });
     expect(await page.locator(".ad-layer button").getAttribute("data-hit")).toBeNull();
+  });
+});
+
+// D113: 재생 단추가 새 탭 광고를 열고 곧바로 플레이어 광고를 트는 형태. 광고를 넘길 때 그 탭이 직전 2초 안에 연 탭을 닫는다
+test.describe("F12 광고와 함께 열린 새 탭", () => {
+  const start = async ({ context, open, serve }, wait = 0) => {
+    await serve({ "/pop": `<!doctype html><title>pop</title><p>새 탭</p>` });
+    const page = await open(layer(`<button>5초 후 스킵</button>`) +
+      `<button id="go" onclick="window.open('/pop', '_blank', 'noopener')">재생</button>`);
+    const popped = context.waitForEvent("page");
+    await page.click("#go");
+    const pop = await popped;
+    await page.bringToFront();
+    if (wait) await page.waitForTimeout(wait);
+    await playAd(page, ".ad-body video", "");
+    return { page, pop };
+  };
+
+  test("광고를 넘기면 재생 단추가 연 새 탭이 닫힌다", async ({ context, open, serve }) => {
+    const { page, pop } = await start({ context, open, serve });
+    await expect.poll(() => video(page, ".ad-body video").then((x) => x.ended)).toBe(true);
+    await expect.poll(() => pop.isClosed()).toBe(true);
+  });
+
+  for (const [name, wait, stored] of [
+    ["새 탭을 연 뒤 2초가 지나 나온 광고를 넘겨도 그 탭은 남는다", 2500, {}],
+    ["이 사이트 광고 차단 OFF 면 새 탭이 남는다", 0, { "s:uc.test": { adblock: false } }]
+  ]) test(name, async ({ context, open, serve, store }) => {
+    await store.set(stored);
+    const { page, pop } = await start({ context, open, serve }, wait);
+    await page.waitForTimeout(1500);
+    expect(pop.isClosed()).toBe(false);
   });
 });
 

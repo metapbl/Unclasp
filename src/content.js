@@ -762,17 +762,21 @@
   const isAd = (v) => v.isConnected && !v.ended && (v.matches(AD_VIDEO) || skipButtonAd(v));
 
   // 사이트별 표식이 없는 플레이어 (D105, D111). 보이는 스킵 단추에서 최대 3단계 올라가 처음 video 를 품은
-  // 조상이 v 하나만 품으면 광고다. v 하나만 품은 가장 높은 조상(top) 안에서만 단추를 찾는다
+  // 조상(틀)이 v 하나만 품으면 광고다. v 하나만 품은 가장 높은 조상(top) 안에서만 단추를 찾는다.
+  // "5초"·단독 "건너뛰기" 단추는 틀에 "광고" 글자가 보일 때만 본다 (D112)
   function skipButtonAd(v) {
     let top = null;
     for (let a = v.parentElement; a && a.getElementsByTagName("video").length === 1; a = a.parentElement) top = a;
     if (!top) return false;
     for (const b of top.querySelectorAll('button, [role="button"]')) {
-      if (!isAdSkipText(b.textContent) || !b.getClientRects().length) continue;
-      let a = b.parentElement;
-      for (let i = 0; i < 3 && a && top.contains(a); i++, a = a.parentElement) {
-        if (a.contains(v)) return true;
+      const strict = isAdSkipText(b.textContent);
+      if (!(strict || isAdSkipText(b.textContent, true)) || !b.getClientRects().length) continue;
+      let frame = null;
+      for (let a = b.parentElement, i = 0; i < 3 && a && top.contains(a); i++, a = a.parentElement) {
+        if (a.contains(v)) { frame = a; break; }
       }
+      if (!frame) continue;
+      if (strict || [...frame.querySelectorAll("*")].some((el) => isAdLabelText(el.textContent) && el.getClientRects().length)) return true;
     }
     return false;
   }
@@ -780,6 +784,7 @@
   // 소리를 끄고 가린 뒤 끝으로 감는다. 1초 뒤 광고가 끝났으면 넘긴 것, 그대로면 풀고 둔다
   function skipAd(v) {
     const muted = v.muted, src = v.currentSrc, dur = v.duration;
+    chrome.runtime.sendMessage({ type: "AD_START" }).catch(() => {});   // 광고와 함께 열린 새 탭을 닫게 한다 (D113)
     v.muted = true;
     covered.add(v);
     paint();

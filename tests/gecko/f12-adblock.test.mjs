@@ -40,6 +40,23 @@ suite("F12 광고 차단", (t) => {
     assert.equal(await poll(async () => (await ext(t.driver, `(_, id) => browser.action.getBadgeText({ tabId: id })`)) === "SKIP"), true);
   });
 
+  // D112: 틀에 "광고" 글자가 보이면 숫자만 남은 카운트다운 단추도 광고 단추다
+  test('"광고" 글자와 "5초" 단추가 있는 틀의 광고 video 가 끝까지 감긴다', async () => {
+    await open(t, layer("5초").replace("<button>", "<span>광고</span><button>"));
+    await play(t);
+    assert.equal(await poll(() => t.driver.executeScript("return document.querySelector('.ad-body video').ended")), true);
+  });
+
+  // D113: 재생 단추가 새 탭을 열고 곧바로 광고를 튼다. 광고를 넘길 때 그 탭이 닫힌다
+  test("광고를 넘기면 재생 단추가 연 새 탭이 닫힌다", async () => {
+    t.server.serve({ "/pop": `<!doctype html><title>pop</title><p>새 탭</p>` });
+    await open(t, layer("5초 후 스킵") + `<button id="go" onclick="window.open('/pop', '_blank', 'noopener')">재생</button>`);
+    await t.driver.executeScript("document.getElementById('go').click()");
+    assert.equal(await poll(async () => (await t.driver.getAllWindowHandles()).length === 2), true);
+    await play(t);
+    assert.equal(await poll(async () => (await t.driver.getAllWindowHandles()).length === 1), true);
+  });
+
   test('"인트로 건너뛰기" 단추가 있는 틀의 video 는 건드리지 않는다', async () => {
     await open(t, layer("인트로 건너뛰기"));
     await play(t);
