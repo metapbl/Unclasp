@@ -248,6 +248,16 @@ test.describe("F12 공용 스킵 단추 판정", () => {
     await untouched(page, ".ad-body video");
   });
 
+  // 재생 중에는 단추 탐색을 1초에 한 번만 한다. 재생이 시작된 뒤에 나타난 단추도 잡는다
+  test("재생이 시작된 뒤 나타난 스킵 단추로도 광고 video 가 끝까지 감긴다", async ({ open }) => {
+    const page = await open(layer(""));
+    await page.click("p");
+    await playAd(page, ".ad-body video", "");
+    await page.waitForTimeout(300);
+    await page.evaluate(() => document.querySelector(".ad-layer").insertAdjacentHTML("beforeend", "<button>5초 후 스킵</button>"));
+    await expect.poll(() => video(page, ".ad-body video").then((x) => x.ended), { timeout: 3000 }).toBe(true);
+  });
+
   // D087·D109: 감기가 막히면 1초 뒤 풀고 그대로 둔다. 단추는 누르지 않는다
   test("공용 판정에 걸린 광고인데 감기가 먹지 않으면 1초 뒤 음소거·가림이 풀리고 단추는 눌리지 않는다", async ({ open }) => {
     const page = await open(layer(`<button onclick="this.dataset.hit = 1">5초 후 스킵</button>`));
@@ -287,6 +297,20 @@ test.describe("F12 광고와 함께 열린 새 탭", () => {
     await store.set(stored);
     const { page, pop } = await start({ context, open, serve }, wait);
     await page.waitForTimeout(1500);
+    expect(pop.isClosed()).toBe(false);
+  });
+
+  // Ctrl+클릭처럼 뒤에 연 탭은 사용자가 연 것이다. 광고 탭은 앞으로 열린다
+  test("광고 직전에 Ctrl+클릭으로 뒤에 연 새 탭은 닫지 않는다", async ({ context, open, serve }) => {
+    await serve({ "/pop": `<!doctype html><title>pop</title><p>새 탭</p>` });
+    const page = await open(layer(`<button>5초 후 스킵</button>`) + `<a id="go" href="/pop">기사</a>`);
+    await page.click("p");
+    const popped = context.waitForEvent("page");
+    await page.click("#go", { modifiers: ["ControlOrMeta"] });
+    const pop = await popped;
+    await playAd(page, ".ad-body video", "");
+    await expect.poll(() => video(page, ".ad-body video").then((x) => x.ended)).toBe(true);
+    await page.waitForTimeout(500);
     expect(pop.isClosed()).toBe(false);
   });
 });

@@ -396,6 +396,18 @@ test.describe("F8 저장 영역 storage.local (D021)", () => {
     expect(await settings(store)).toEqual({ "s:a.test": { copy: true } });
   });
 
+  test("전체 기본값을 바꾼 적 없이 사이트별 설정을 삭제해도 다음 실행 때 sync 의 옛 설정이 돌아오지 않는다", async ({ worker, store, context, extensionId }) => {
+    await store.set({ schema: 2, [KEY]: { copy: true } });
+    await store.sync.set({ "s:old.test": { copy: true } });
+    const p = await context.newPage();
+    p.on("dialog", (d) => d.accept());
+    await p.goto(`chrome-extension://${extensionId}/options.html`);
+    await p.click("#clearSites");
+    await expect.poll(async () => (await store.get())[KEY]).toBeUndefined();
+    expect(await copy(worker)).toBe("skip");
+    expect(await settings(store)).toEqual({ global: { adblock: true, banner: true, rightclick: false, copy: false, back: true } });
+  });
+
   test("sync 도 비어 있으면 아무것도 쓰지 않는다", async ({ worker, store }) => {
     expect(await copy(worker)).toBe("empty");
     expect(await settings(store)).toEqual({});

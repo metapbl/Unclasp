@@ -1146,6 +1146,8 @@ async function applyConf(parsed, fileName) {
 
 on("clearSites", "click", async () => {
   if (!confirm("사이트별 설정과 숨긴 항목, 예외, 텍스트 규칙을 모두 삭제합니다. 전체 기본값은 유지됩니다.")) return;
+  // global 까지 비면 다음 실행 때 배경이 sync 의 옛 설정을 다시 복사한다
+  if (!(await write({ global: (await read()).global }))) return;
   if (!(await writeSites({}, null, { prune: true }))) return;
   say("사이트별 설정을 삭제했습니다.");
   refresh();

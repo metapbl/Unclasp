@@ -803,9 +803,14 @@
   }
 
   // 재생이 시작되거나 이어질 때 본다. YouTube 는 같은 video 에 표식만 바뀌므로 timeupdate 도 듣는다
+  const scanned = new WeakMap();   // video → 마지막으로 본 시각
   function onMedia(e) {
     const v = e.target;
     if (!(v instanceof HTMLVideoElement) || !state.adblock) return;   // 꺼진 사이트에서는 단추 탐색도 하지 않는다
+    // timeupdate 는 초당 약 4번 온다. 표식 없는 영상의 단추 탐색은 문서 전체를 훑을 수 있어 1초에 한 번만 한다
+    const now = performance.now();
+    if (e.type === "timeupdate" && !v.matches(AD_VIDEO) && now - (scanned.get(v) ?? -Infinity) < 1000) return;
+    scanned.set(v, now);
     if (!isAd(v)) { gaveUp.delete(v); return; }
     if (!v.paused && !covered.has(v) && !gaveUp.has(v)) skipAd(v);
   }

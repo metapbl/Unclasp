@@ -38,18 +38,21 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 // 재생 단추가 새 탭 광고를 열고 곧바로 영상 광고를 튼다. 영상 광고를 넘길 때 그 탭이 직전에 연 탭을 닫는다.
 // openerTabId 는 tabs 권한 없이 읽히고 noopener 로 연 탭에도 붙는다(Q140). 새 탭 주소는 보지 않는다
 const AD_TAB_WINDOW = 2000;
-const openedTabs = new Map();   // 새 탭 id → [연 탭 id, 생긴 시각]
+const openedTabs = new Map();   // 새 탭 id → [연 탭 id, 생긴 시각, 앞으로 온 적 있음]
 chrome.tabs.onCreated.addListener((tab) => {
   const now = Date.now();
   for (const [id, [, at]] of openedTabs) if (now - at > AD_TAB_WINDOW) openedTabs.delete(id);
-  if (tab.openerTabId !== undefined) openedTabs.set(tab.id, [tab.openerTabId, now]);
+  if (tab.openerTabId !== undefined) openedTabs.set(tab.id, [tab.openerTabId, now, tab.active]);
 });
 chrome.tabs.onRemoved.addListener((id) => openedTabs.delete(id));
+// Firefox 는 onCreated 때 앞으로 열린 탭도 active 가 아직 false 라 활성화를 따로 듣는다
+chrome.tabs.onActivated.addListener(({ tabId }) => { const t = openedTabs.get(tabId); if (t) t[2] = true; });
 
 function closeAdTabs(opener) {
   const now = Date.now();
-  for (const [id, [o, at]] of openedTabs) {
-    if (o !== opener || now - at > AD_TAB_WINDOW) continue;
+  for (const [id, [o, at, shown]] of openedTabs) {
+    // 광고 탭은 앞으로 열린다. Ctrl+클릭처럼 뒤에만 열린 탭은 사용자가 연 것이라 둔다
+    if (o !== opener || now - at > AD_TAB_WINDOW || !shown) continue;
     openedTabs.delete(id);
     chrome.tabs.remove(id).catch(() => {});
   }
