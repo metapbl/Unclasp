@@ -57,10 +57,11 @@ function hasContent(site) {
 // 광고 스킵 단추 글자인지 (D107). 카운트다운형("5초 후 스킵", "Skip Ad in 5s")과 광고 명시형("광고 건너뛰기",
 // "Skip Ad")만. 단독 "스킵"·"Skip" 은 인트로 건너뛰기 같은 본 영상 단추와 겹쳐 보지 않는다.
 // labeled(틀에 광고 글자가 보임)면 숫자 카운트다운("5초")과 단독 문구도 본다 (D112)
+// 한국어 두 형은 뒤에 "가능"이 붙어도 같다("3초 후 스킵 가능"·"광고 스킵 가능", D114)
 function isAdSkipText(text, labeled = false) {
   if (typeof text !== "string") return false;
   if (labeled && /^(?:\d+\s*초?|스킵|건너뛰기|skip)$/i.test(text.trim())) return true;
-  return /^(?:\d+\s*초\s*후\s*(?:광고\s*)?(?:스킵|건너뛰기)|광고\s*(?:스킵|건너뛰기)|skip\s+ads?(?:\s+in\s*\d+\s*s?)?|skip\s+in\s*\d+\s*s?)$/i
+  return /^(?:(?:\d+\s*초\s*후\s*(?:광고\s*)?|광고\s*)(?:스킵|건너뛰기)(?:\s*가능)?|skip\s+ads?(?:\s+in\s*\d+\s*s?)?|skip\s+in\s*\d+\s*s?)$/i
     .test(text.trim());
 }
 

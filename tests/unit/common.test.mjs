@@ -66,13 +66,13 @@ test("riskyRegex: 겹치지 않은 반복, 이스케이프·문자 집합 안의
 // D107: 카운트다운형·광고 명시형만 광고 스킵 단추다. 단독 "스킵" 류는 인트로 건너뛰기와 겹쳐 뺀다
 test("isAdSkipText: 카운트다운형·광고 명시형 문구는 광고 스킵 단추다", () => {
   for (const s of ["5초 후 스킵", "5 초 후 건너뛰기", " 12초 후 광고 건너뛰기 ", "Skip in 5", "Skip in5", "Skip Ad in 5s", "skip ad in 3",
-    "광고 건너뛰기", "광고 스킵", "Skip Ad", "skip ad", "Skip Ads"])
+    "광고 건너뛰기", "광고 스킵", "Skip Ad", "skip ad", "Skip Ads", "3초후 스킵가능", "3초 후 스킵 가능", "광고 스킵 가능"])
     assert.equal(isAdSkipText(s), true, s);
 });
 
 test("isAdSkipText: 단독 스킵·인트로·다음 화·빈 글자는 아니다", () => {
   for (const s of ["스킵", "건너뛰기", "Skip", "인트로 건너뛰기", "Skip Intro", "다음 화 5초 후 재생", "5초 후 다음 영상",
-    "Skip in", "광고", "", undefined, "5초", "5"])
+    "Skip in", "광고", "", undefined, "5초", "5", "스킵 가능", "인트로 건너뛰기 가능"])
     assert.equal(isAdSkipText(s), false, String(s));
 });
 

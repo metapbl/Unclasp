@@ -193,7 +193,7 @@ const untouched = async (page, css) => {
 };
 
 test.describe("F12 공용 스킵 단추 판정", () => {
-  for (const btn of [`<button>5초 후 스킵</button>`, `<button>Skip Ad</button>`, `<div role="button">5초 후 건너뛰기</div>`])
+  for (const btn of [`<button>5초 후 스킵</button>`, `<button>Skip Ad</button>`, `<div role="button">5초 후 건너뛰기</div>`, `<button>광고 스킵 가능</button>`])
   test(`${btn} 가 있는 틀의 광고 video 는 끝까지 감기고 배지가 SKIP, 팝업이 1건이다`, async ({ context, extensionId, open, worker }) => {
     const page = await open(layer(btn));
     await page.click("p");
