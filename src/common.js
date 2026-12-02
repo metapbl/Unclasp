@@ -1,7 +1,7 @@
 // 배경·콘텐츠·팝업·옵션이 함께 쓰는 상수와 판정 함수.
 // 콘텐츠 스크립트는 executeScript 로 같은 탭에 다시 주입될 수 있으므로,
 // 두 번 읽혀도 재선언 오류가 나지 않게 const 대신 var 와 함수 선언으로 둔다.
-/* exported SITE_PREFIX, FLAG_KEYS, DEFAULT_GLOBAL, FEATURES, hostFromUrl, hasContent, stable, riskyRegex, isAdSkipText, isAdLabelText, askTab, reach */
+/* exported SITE_PREFIX, FLAG_KEYS, DEFAULT_GLOBAL, FEATURES, hostFromUrl, hasContent, stable, riskyRegex, isAdSkipText, isAdGateText, isAdLabelText, askTab, reach */
 
 // v1.8 저장 구조: 사이트마다 s:<host> 항목을 따로 쓴다
 var SITE_PREFIX = "s:";
@@ -63,6 +63,14 @@ function isAdSkipText(text, labeled = false) {
   if (labeled && /^(?:\d+\s*초?|스킵|건너뛰기|skip)$/i.test(text.trim())) return true;
   return /^(?:(?:\d+\s*초\s*후\s*(?:광고\s*)?|광고\s*)(?:스킵|건너뛰기)(?:\s*가능)?|skip\s+ads?(?:\s+in\s*\d+\s*s?)?|skip\s+in\s*\d+\s*s?)$/i
     .test(text.trim());
+}
+
+// 영상 앞에서 재생을 막는 광고 대기 단추 글자인지 (D116). "5초뒤 광고 SKIP"·"광고 SKIP ▶" 류.
+// isAdSkipText 에 넣지 않는다. 넣으면 그 옆의 본 영상을 광고로 보고 끝으로 감는다. 거꾸로 isAdSkipText 에 이미 드는
+// 글자("광고 건너뛰기" 등)는 영상 광고 판정이 맡으므로 여기서 빼서 한 광고를 두 번 다루지 않는다
+function isAdGateText(text) {
+  return typeof text === "string" && !isAdSkipText(text) &&
+    /^(?:\d+\s*초\s*[뒤후]\s*)?광고\s*(?:skip|스킵|건너뛰기)(?:\s*가능)?(?:\s*[▶►])?$/i.test(text.trim());
 }
 
 // 광고 틀의 표시 글자인지 (D112). 정확히 "광고"·"AD"·"Advertisement" 일 때만

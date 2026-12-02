@@ -738,6 +738,7 @@
       collapse();
       paint();
       markSources();
+      pressGate();
     }, Math.max(0, Math.min(200, scanSince + SCAN_MAX_WAIT - now)));
   }
 
@@ -830,6 +831,26 @@
     chrome.runtime.sendMessage({ type: "AD_SKIP" }).catch(() => {});
   }
   if (AD_SKIP_BTN) setInterval(pressSkip, 500);
+
+  // 영상 앞에서 재생을 막는 광고 대기 단추는 풀리면 곧바로 누른다 (D116). 옆의 영상은 본 영상이라 감지 않는다.
+  // 막힌 동안 누르면 사이트의 광고 그림·카운트다운이 그대로 돌아 그림에 가린 채 소리가 나고 재생 단추가 남았다.
+  // 링크는 광고로 이어질 수 있어 button 만 본다. 단추에서 3단계 이내로 처음 video 를 품은 조상에 멈춘 video 가 하나일 때만
+  // shortcut: 글자가 바뀌지 않고 막힘만 풀리면 다음 DOM 변화 때 누른다, 그런 사이트가 보이면 주기 검사를 더한다
+  function pressGate() {
+    if (!state.adblock) return;
+    for (const b of document.querySelectorAll("button")) {
+      if (b.disabled || pressed.has(b) || !isAdGateText(b.textContent) || !b.getClientRects().length) continue;
+      let vs = null;
+      for (let a = b.parentElement, i = 0; i < 3 && a && !vs; i++, a = a.parentElement) {
+        if (a.getElementsByTagName("video").length) vs = a.getElementsByTagName("video");
+      }
+      if (vs?.length !== 1 || !vs[0].paused) continue;
+      pressed.add(b);
+      b.click();
+      adSkipped++;
+      chrome.runtime.sendMessage({ type: "AD_SKIP" }).catch(() => {});
+    }
+  }
 
   /* ---------- 입력 요소 판별 ---------- */
   const SAFE_INPUT_TYPES = new Set([

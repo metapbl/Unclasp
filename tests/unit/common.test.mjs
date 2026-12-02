@@ -7,7 +7,7 @@ import vm from "node:vm";
 const SRC = readFileSync("src/common.js", "utf8");
 const ctx = vm.createContext({ URL });
 vm.runInContext(SRC, ctx);
-const { hasContent, hostFromUrl, stable, riskyRegex, isAdSkipText, isAdLabelText } = ctx;
+const { hasContent, hostFromUrl, stable, riskyRegex, isAdSkipText, isAdLabelText, isAdGateText } = ctx;
 
 test("콘텐츠 스크립트가 다시 주입돼 두 번 읽혀도 오류가 없다", () => {
   assert.doesNotThrow(() => vm.runInContext(SRC, ctx));
@@ -87,4 +87,14 @@ test("isAdSkipText: 광고 글자가 있는 틀이면 숫자 카운트다운·�
 test("isAdLabelText: 글자가 정확히 광고 표시일 때만 참", () => {
   for (const s of ["광고", " AD ", "Ad", "ad", "Advertisement"]) assert.equal(isAdLabelText(s), true, s);
   for (const s of ["광고 문의", "광고 건너뛰기", "Add", "ADS", "", undefined]) assert.equal(isAdLabelText(s), false, String(s));
+});
+
+// D116: 영상 앞에서 재생을 막는 광고 대기 단추. 영상 광고 판정(isAdSkipText)에는 들지 않는다
+test("isAdGateText: 대기형 광고 단추 글자만 참이고, 영상 광고 판정과 겹치지 않는다", () => {
+  for (const s of ["5초뒤 광고 SKIP", "5초 뒤 광고 skip", "3초 후 광고 SKIP", "광고 SKIP ▶", "광고 SKIP", " 10초뒤 광고 건너뛰기 ", "5초뒤 광고 스킵 가능"])
+    assert.equal(isAdGateText(s), true, s);
+  for (const s of ["SKIP", "스킵", "인트로 건너뛰기", "5초 후 스킵", "광고", "광고 문의", "5초", "", undefined,
+    "광고 건너뛰기", "광고 스킵 가능", "3초 후 광고 스킵"])
+    assert.equal(isAdGateText(s), false, String(s));
+  for (const s of ["5초뒤 광고 SKIP", "광고 SKIP ▶"]) assert.equal(isAdSkipText(s), false, s);
 });

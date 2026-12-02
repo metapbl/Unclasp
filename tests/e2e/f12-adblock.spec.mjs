@@ -269,6 +269,51 @@ test.describe("F12 공용 스킵 단추 판정", () => {
   });
 });
 
+// D116: 영상 앞에서 재생을 막는 광고 대기 단추. 막힌 동안은 기다리고 풀리면 곧바로 누른다. 본 영상이라 감지 않는다
+const gate = (btn) => `<div class="player"><video class="main"></video><div class="gate">${btn}</div></div><p>본문</p>`;
+const gateBtn = (text, disabled = true) =>
+  `<button ${disabled ? "disabled" : ""} onclick="this.dataset.hit = 1; this.parentElement.hidden = true">${text}</button>`;
+const hit = (page, css) => page.locator(css).getAttribute("data-hit");
+
+test.describe("F12 광고 대기 단추", () => {
+  test('막힌 "5초뒤 광고 SKIP" 단추는 누르지 않고, 풀려 "광고 SKIP ▶" 가 되면 곧바로 눌러 광고 틀이 사라지고 영상은 감기지 않으며 배지가 SKIP 이다', async ({ open, worker }) => {
+    const page = await open(gate(gateBtn("5초뒤 광고 SKIP")));
+    await page.waitForTimeout(1200);
+    expect(await hit(page, ".gate button")).toBeNull();
+    await page.evaluate(() => { const b = document.querySelector(".gate button"); b.disabled = false; b.textContent = "광고 SKIP ▶"; });
+    await expect.poll(() => hit(page, ".gate button")).toBe("1");
+    await expect(page.locator(".gate")).toBeHidden();
+    expect(await video(page, "video.main")).toMatchObject({ t: 0, muted: false, ended: false });
+    await expect.poll(() => badge(page, worker)).toBe("SKIP");
+  });
+
+  test('처음부터 막히지 않은 "광고 SKIP ▶" 단추는 곧바로 누른다', async ({ open }) => {
+    const page = await open(gate(gateBtn("광고 SKIP ▶", false)));
+    await expect.poll(() => hit(page, ".gate button")).toBe("1");
+  });
+
+  for (const [name, body, stored] of [
+    ["같은 글자의 링크는 누르지 않는다", gate(`<a href="#x" onclick="this.dataset.hit = 1">광고 SKIP</a>`), {}],
+    ['"인트로 건너뛰기" 단추는 누르지 않는다', gate(gateBtn("인트로 건너뛰기", false)), {}],
+    ["이 사이트 광고 차단 OFF 면 누르지 않는다", gate(gateBtn("광고 SKIP ▶", false)), { "s:uc.test": { adblock: false } }]
+  ]) test(name, async ({ open, store }) => {
+    await store.set(stored);
+    const page = await open(body);
+    await page.waitForTimeout(1200);
+    expect(await hit(page, ".gate > *")).toBeNull();
+  });
+
+  test("틀 안의 video 가 재생 중이면 누르지 않는다", async ({ open }) => {
+    const page = await open(gate(""));
+    await page.click("p");
+    await playAd(page, "video.main", "");
+    await page.evaluate((b) => document.querySelector(".gate").insertAdjacentHTML("beforeend", b), gateBtn("광고 SKIP", false));
+    await page.waitForTimeout(1200);
+    expect(await hit(page, ".gate button")).toBeNull();
+    expect((await video(page, "video.main")).ended).toBe(false);
+  });
+});
+
 // D113: 재생 단추가 새 탭 광고를 열고 곧바로 플레이어 광고를 트는 형태. 광고를 넘길 때 그 탭이 직전 2초 안에 연 탭을 닫는다
 test.describe("F12 광고와 함께 열린 새 탭", () => {
   const start = async ({ context, open, serve }, wait = 0) => {

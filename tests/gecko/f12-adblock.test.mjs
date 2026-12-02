@@ -47,6 +47,14 @@ suite("F12 광고 차단", (t) => {
     assert.equal(await poll(() => t.driver.executeScript("return document.querySelector('.ad-body video').ended")), true);
   });
 
+  // D116: 재생을 막는 광고 대기 단추는 풀리면 곧바로 누른다
+  test('풀린 "광고 SKIP ▶" 단추를 곧바로 눌러 광고 틀이 사라지고 배지가 SKIP 이다', async () => {
+    await open(t, `<div class="player"><video></video><div class="gate"><button ` +
+      `onclick="this.dataset.hit = 1; this.parentElement.hidden = true">광고 SKIP ▶</button></div></div>`);
+    assert.equal(await poll(() => t.driver.executeScript("return document.querySelector('.gate button').dataset.hit === '1'")), true);
+    assert.equal(await poll(async () => (await ext(t.driver, `(_, id) => browser.action.getBadgeText({ tabId: id })`)) === "SKIP"), true);
+  });
+
   // D113: 재생 단추가 새 탭을 열고 곧바로 광고를 튼다. 광고를 넘길 때 그 탭이 닫힌다
   test("광고를 넘기면 재생 단추가 연 새 탭이 닫힌다", async () => {
     t.server.serve({ "/pop": `<!doctype html><title>pop</title><p>새 탭</p>` });
