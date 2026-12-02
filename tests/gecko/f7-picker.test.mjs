@@ -92,7 +92,9 @@ suite("F7 요소 선택기", (t) => {
   test("iframe 안 링크 자리를 클릭하면 주소가 그대로이고 iframe 선택자가 저장된다 (D031)", async () => {
     t.server.serve({ "/next": "<p>next</p>", "/ad": `<!doctype html><body style="margin:0"><a id="in" href="/next" target="_top" ` +
       `style="display:block;width:300px;height:100px">광고</a></body>` });
-    await open(t, `<iframe id="f" src="/ad" style="position:absolute;left:0;top:0;width:300px;height:100px;border:0"></iframe>`);
+    // 같은 호스트 iframe 은 안쪽을 조준하므로(D117) 호스트가 다른 localhost 로 띄운다
+    const other = t.server.origin.replace("127.0.0.1", "localhost");
+    await open(t, `<iframe id="f" src="${other}/ad" style="position:absolute;left:0;top:0;width:300px;height:100px;border:0"></iframe>`);
     await pick(t.driver);
     await moveTo(50, 50);
     assert.equal(await poll(async () => (await text(t.driver, "#__uc_label")) === "#f"), true, await text(t.driver, "#__uc_label"));
@@ -101,6 +103,25 @@ suite("F7 요소 선택기", (t) => {
     await sleep(300);
     assert.equal(await t.driver.getCurrentUrl(), t.server.origin + "/");
     assert.deepEqual((await site(t.driver)).selectors, ["#f"]);
+  });
+
+  test("같은 호스트 iframe 안 링크를 클릭하면 링크가, 안쪽 body 에서 ↑ 뒤 Enter 면 iframe 이 저장된다 (D117)", async () => {
+    t.server.serve({ "/next": "<p>next</p>", "/in": `<!doctype html><body style="margin:0"><a id="in" href="/next" target="_top" ` +
+      `style="display:block;width:300px;height:100px">광고</a></body>` });
+    await open(t, `<iframe id="f" src="/in" style="position:absolute;left:0;top:0;width:300px;height:100px;border:0"></iframe>`);
+    await pick(t.driver);
+    await moveTo(40, 40);
+    await moveTo(50, 50);
+    await t.driver.actions().move({ x: 50, y: 50 }).click().perform();
+    assert.ok(await statusHas("선택자 1건 추가"), await status());
+    await sleep(300);
+    assert.equal(await t.driver.getCurrentUrl(), t.server.origin + "/");
+    assert.deepEqual((await site(t.driver)).selectors, ["#in"]);
+    await press(t.driver, Key.ARROW_UP);
+    assert.equal(await poll(async () => (await text(t.driver, "#__uc_label")) === "#f"), true, await text(t.driver, "#__uc_label"));
+    await press(t.driver, Key.ENTER);
+    assert.equal(await poll(async () => (await site(t.driver)).selectors.length === 2), true);
+    assert.deepEqual((await site(t.driver)).selectors, ["#in", "#f"]);
   });
 
   test("누르는 순간(mousedown) 이동하는 링크를 클릭해도 주소가 그대로이고 선택자가 저장된다 (D030)", async () => {

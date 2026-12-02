@@ -226,10 +226,14 @@ test.describe("F7 요소 선택기", () => {
   test.describe("iframe", () => {
     const AD = `<!doctype html><body style="margin:0"><a id="in" href="/next" target="_top" ` +
       `onclick="parent.postMessage('hit','*')" style="display:block;width:300px;height:100px">광고</a></body>`;
-    const FRAME = `<iframe id="f" src="/ad" style="position:absolute;left:0;top:0;width:300px;height:100px;border:0"></iframe>`;
+    // D117: 같은 호스트 iframe 은 안쪽을 조준하므로, 통째 조준은 다른 호스트 iframe 으로 본다
+    const FRAME = `<iframe id="f" src="http://ad.test/ad" style="position:absolute;left:0;top:0;width:300px;height:100px;border:0"></iframe>`;
+    const adHost = (context) => context.route("http://ad.test/**", (route) =>
+      route.fulfill({ contentType: "text/html; charset=utf-8", body: AD }));
 
-    test("iframe 안 링크 자리를 클릭하면 주소가 그대로이고 iframe 선택자가 저장된다", async ({ open, store, diag, worker, serve }) => {
-      await serve({ "/ad": AD, "/next": "<p>next</p>" });
+    test("iframe 안 링크 자리를 클릭하면 주소가 그대로이고 iframe 선택자가 저장된다", async ({ open, store, diag, worker, serve, context }) => {
+      await serve({ "/next": "<p>next</p>" });
+      await adHost(context);
       const page = await open(FRAME + `<script>addEventListener("message", () => window.hit = 1)</script>`);
       await page.frameLocator("#f").locator("#in").waitFor();
       await pick(page, diag, worker);
@@ -243,8 +247,8 @@ test.describe("F7 요소 선택기", () => {
       expect(await page.evaluate(() => window.hit)).toBeUndefined();
     });
 
-    test("가림막은 스크롤·새 iframe 을 따라가고, 선택기를 끝내면 사라진다", async ({ open, diag, worker, serve }) => {
-      await serve({ "/ad": AD });
+    test("가림막은 스크롤·새 iframe 을 따라가고, 선택기를 끝내면 사라진다", async ({ open, diag, worker, context }) => {
+      await adHost(context);
       const page = await open(`<div id="sp" style="height:3000px"></div>`);
       await pick(page, diag, worker);
       await page.evaluate((h) => document.body.insertAdjacentHTML("afterbegin", h),
@@ -261,6 +265,57 @@ test.describe("F7 요소 선택기", () => {
       await expect(label(page)).toHaveText("#g");
       await page.keyboard.press("Escape");
       expect(await page.evaluate(() => document.elementFromPoint(50, 125).id)).toBe("g");
+    });
+
+    // D117: 같은 호스트 iframe 은 가림막 없이 안쪽 요소를 조준한다
+    const SAME = FRAME.replace("http://ad.test/ad", "/in");
+    async function sameHost(open, serve, diag, worker) {
+      await serve({ "/in": AD, "/next": "<p>next</p>" });
+      const page = await open(SAME + `<script>addEventListener("message", () => window.hit = 1)</script>`);
+      const inner = page.frameLocator("#f");
+      await inner.locator("#in").waitFor();
+      await pick(page, diag, worker);
+      await expect(inner.locator("#__uc_pick")).toBeAttached();
+      await expect(page.locator("#__uc_pick .__uc_shield")).toHaveCount(0);
+      await page.mouse.move(40, 40);
+      await page.mouse.move(50, 50);
+      await expect(inner.locator("#__uc_label")).toHaveText("#in");
+      return { page, inner };
+    }
+
+    test("같은 호스트 iframe 안 링크를 클릭하면 주소가 그대로이고 링크 선택자가 저장된다", async ({ open, store, diag, worker, serve }) => {
+      const { page, inner } = await sameHost(open, serve, diag, worker);
+      await page.mouse.click(50, 50);
+      await expect(status(page)).toContainText("선택자 1건 추가");
+      expect((await site(store)).selectors).toEqual(["#in"]);
+      await expect(inner.locator("#in")).toBeHidden();
+      await expect(inner.locator("#__uc_bar")).toBeHidden();   // 안내 줄은 최상위 하나
+      await page.waitForTimeout(300);
+      expect(page.url()).toBe("http://uc.test/");
+      expect(await page.evaluate(() => window.hit)).toBeUndefined();
+    });
+
+    test("같은 호스트 iframe 안 body 에서 ↑ 하면 iframe 이 조준되어 Enter 로 저장된다", async ({ open, store, diag, worker, serve }) => {
+      const { page } = await sameHost(open, serve, diag, worker);
+      await page.keyboard.press("ArrowUp");
+      await expect(label(page)).toHaveText("#f");
+      await page.keyboard.press("Enter");
+      await expect(status(page)).toContainText("선택자 1건 추가");
+      expect((await site(store)).selectors).toEqual(["#f"]);
+    });
+
+    test("같은 호스트 iframe 안에서 e 를 누르면 최상위 안내 줄도 예외 모드가 된다", async ({ open, serve, diag, worker }) => {
+      const { page } = await sameHost(open, serve, diag, worker);
+      await page.keyboard.press("e");
+      await expect(page.locator("#__uc_guide")).toContainText("e 숨김 모드");
+      await expect(status(page)).toContainText("예외 모드");
+    });
+
+    test("같은 호스트 iframe 안에서 ESC 하면 모든 프레임의 선택기가 끝난다", async ({ open, diag, worker, serve }) => {
+      const { page, inner } = await sameHost(open, serve, diag, worker);
+      await page.keyboard.press("Escape");
+      await expect(inner.locator("#__uc_pick")).not.toBeAttached();
+      await expect(page.locator("#__uc_pick")).not.toBeAttached();
     });
   });
 

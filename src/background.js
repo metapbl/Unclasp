@@ -23,6 +23,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   // 콘텐츠가 영상 광고를 넘겼다 (F12, D088). 배지 글자는 영문 약자 (D053)
   if (msg?.type === "AD_SKIP") flash(id, "SKIP", "#27ae60");
   if (msg?.type === "AD_START") closeAdTabs(id);
+  // 선택기 신호를 그 탭의 모든 프레임에 돌린다. 받는 쪽이 같은 호스트인지 가린다 (D117)
+  if (msg?.type === "PICK_ALL") chrome.tabs.sendMessage(id, msg).catch(() => {});
   // Firefox·토르의 평소 숨김. 사용자 시트는 페이지 DOM 에 드러나지 않는다 (D044). 새 것을 넣은 뒤 옛 것을
   // 지워 그 사이에 숨김이 풀리지 않게 한다. 지우기는 넣을 때와 같은 글자여야 한다
   if (msg?.type === "CSS") {

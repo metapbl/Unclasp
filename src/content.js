@@ -940,6 +940,7 @@
   let pickRaf = 0;            // 스크롤·리사이즈 때 위치 갱신 예약
   let pickLock = null;        // 키보드로 고른 조준 고정. { x, y, veiled: [[el, 원래 인라인 값]] } (D016)
   let pickShields = new Map(); // iframe → 가림막 (D031)
+  let pickFrame = null;       // 안쪽에서 ↑ 로 올라와 통째 조준한 같은 호스트 iframe. 고정 동안만 가림막을 둔다 (D117)
   let pickObs = null;         // 새 iframe 을 보고 가림막을 다시 놓는다
   let pickCount = 0;
   let exCount = 0;            // 이번 세션에서 추가한 예외 건수
@@ -955,12 +956,26 @@
   // 화면 아래 줄은 둘이다. 안내줄은 조작키만 담고 모드가 바뀔 때만 고친다.
   // 상태줄은 지금 모드와 방금 한 일을 담는다. 예전에는 한 줄이 둘을 겸해,
   // 예외를 추가하고 나면 문구가 길어져 조작키가 화면 밖으로 밀려났다.
+  // 최상위와 같은 호스트(같은 출처)의 하위 프레임. 선택기가 최상위와 함께 켜진다 (D117)
+  const SAME_FRAME = window.top !== window &&
+    (() => { try { return window.top.location.hostname === HOST; } catch { return false; } })();
+  // 그 iframe 안에 이 확장의 선택기가 켜질 수 있다. 다른 호스트·about:blank 는 아니다
+  function sameFrame(f) {
+    try {
+      const l = f.contentWindow.location;
+      return l.hostname === HOST && /^https?:$/.test(l.protocol);
+    } catch { return false; }
+  }
+  // 선택기 신호를 배경을 거쳐 탭의 모든 프레임에 보낸다 (D117)
+  const pickAll = (m) => chrome.runtime.sendMessage({ type: "PICK_ALL", ...m }).catch(() => {});
+
   function showGuide(text) {
     const el = pickUI?.querySelector("#__uc_guide");
     if (el) el.textContent = text;
   }
 
   function showStatus(text) {
+    if (SAME_FRAME) { pickAll({ status: text }); return; }   // 안내 줄은 최상위 하나 (D117)
     const el = pickUI?.querySelector("#__uc_status");
     if (!el) return;
     el.dataset.mode = pickMode;   // 색은 CSS 가 고른다
@@ -1149,8 +1164,10 @@
     return { sel: s, hits: baseHits(s), nodes: Math.max(0, matchCount(s)), kind: "single" };
   }
 
-  function stopPicker() {
+  // quiet: 다른 프레임에서 온 끝내기라 다시 알리지 않는다
+  function stopPicker(quiet) {
     if (!picking) return;
+    if (!quiet) pickAll({ on: false });
     picking = false;
     pickCount = 0;
     exCount = 0;
@@ -1174,6 +1191,7 @@
     window.removeEventListener("keydown", onPickKey, true);
     window.removeEventListener("scroll", onPickScroll, true);
     window.removeEventListener("resize", onPickScroll, true);
+    window.removeEventListener("blur", onPickBlur);
   }
 
   // 테두리와 라벨의 위치만 다시 잡는다. 선택자와 일치 건수를 다시 세지
@@ -1185,6 +1203,7 @@
 
     const box = pickUI.querySelector("#__uc_box");
     Object.assign(box.style, {
+      display: "",
       left: `${r.left}px`, top: `${r.top}px`,
       width: `${r.width}px`, height: `${r.height}px`
     });
@@ -1192,6 +1211,7 @@
     const label = pickUI.querySelector("#__uc_label");
     const below = r.bottom + 26 < window.innerHeight;
     Object.assign(label.style, {
+      display: "",
       left: `${Math.max(4, r.left)}px`,
       top: below ? `${r.bottom + 4}px` : `${Math.max(4, r.top - 26)}px`
     });
@@ -1227,6 +1247,9 @@
     for (const f of document.querySelectorAll("iframe")) {
       const r = f.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) continue;
+      // 같은 호스트 iframe 은 안쪽 선택기가 마우스를 받는다 (D117)
+      // shortcut: 그 iframe 에 확장 스크립트가 없으면(확장을 새로 고친 뒤 열려 있던 프레임) 가림막도 선택기도 없다. 문제가 되면 안쪽이 켜졌다고 알린 뒤에만 빼기
+      if (f !== pickFrame && sameFrame(f)) continue;
       live.add(f);
       let s = pickShields.get(f);
       if (!s) {
@@ -1320,9 +1343,37 @@
       }
     }
     pickLock = null;
+    if (pickFrame) { pickFrame = null; schedulePlace(); }
+  }
+
+  // 마우스가 다른 프레임으로 가면 이 프레임의 조준 표시를 감춘다. 다시 움직이면 placePick 이 보인다 (D117)
+  function onPickBlur() {
+    for (const id of ["#__uc_box", "#__uc_label"]) {
+      const el = pickUI?.querySelector(id);
+      if (el) el.style.display = "none";
+    }
+  }
+
+  // 안쪽 body 에서 ↑ 하면 그 iframe 을 통째로 조준하고 고정한다. 고정 동안은 가림막이 클릭을 받는다 (D117)
+  function pickFrameUp(href, x, y) {
+    const f = [...document.querySelectorAll("iframe")].find((c) => {
+      try { return c.contentWindow.location.href === href; } catch { return false; }
+    });
+    if (!f) return;
+    window.focus();
+    const r = f.getBoundingClientRect();
+    pickPos = { x: r.left + f.clientLeft + x, y: r.top + f.clientTop + y };
+    pickDeep = f;
+    pickStack = [];
+    pickStackIdx = 0;
+    highlight(f);
+    lockPick(f);
+    pickFrame = f;
+    placeShields();
   }
 
   function onPickMove(e) {
+    if (!document.hasFocus()) window.focus();   // 키 입력은 마우스가 있는 프레임이 받는다 (D117)
     let el = e.target;
     if (el?.classList?.contains("__uc_shield")) {
       el = document.elementsFromPoint(e.clientX, e.clientY).find((c) => !pickUI.contains(c));
@@ -1344,6 +1395,7 @@
   function pickUp() {
     const p = pickTarget?.parentElement;
     if (!p || p === document.body || p === document.documentElement) {
+      if (SAME_FRAME) { pickAll({ up: location.href, x: pickPos.x, y: pickPos.y }); return; }
       showStatus("더 위로 갈 수 없습니다");
       return;
     }
@@ -1395,11 +1447,17 @@
     showStatus(`${modeLabel()} · 겹친 요소 ${pickStackIdx + 1}/${pickStack.length}`);
   }
 
+  // 모드는 모든 프레임이 같이 바꾼다 (D117). 다른 프레임에서 온 것은 상태 문구를 다시 보내지 않는다
   function toggleMode() {
-    pickMode = pickMode === "ex" ? "sel" : "ex";
+    setMode(pickMode === "ex" ? "sel" : "ex");
+    pickAll({ mode: pickMode });
+  }
+  function setMode(m, quiet) {
+    if (m === pickMode) return;
+    pickMode = m;
     if (pickTarget) highlight(pickTarget);
     showGuide(modeHint());
-    showStatus(statusIdle());
+    if (!quiet || !SAME_FRAME) showStatus(statusIdle());
   }
 
   // 조준한 요소를 등록한다. 클릭과 Enter 가 같은 경로를 쓴다.
@@ -1590,7 +1648,7 @@
   }
 
   function startPicker() {
-    if (window.top !== window) return false;   // 최상위 프레임에서만
+    if (window.top !== window && !SAME_FRAME) return false;   // 최상위와 같은 호스트 iframe 에서만 (D117)
     if (!/^https?:$/.test(location.protocol)) return false;   // 저장 키는 http·https 호스트로만 (D078)
     if (picking) return true;
     picking = true;
@@ -1628,8 +1686,10 @@
         <div id="__uc_guide"></div>
       </div>`;
     document.documentElement.appendChild(pickUI);
+    if (SAME_FRAME) pickUI.querySelector("#__uc_bar").style.display = "none";
+    else pickAll({ on: true });
     showGuide(modeHint());
-    showStatus(statusIdle());
+    if (!SAME_FRAME) showStatus(statusIdle());
     placeShields();
     // 가림막을 놓는 변경은 #__uc_pick 안이라 무시해 되먹임을 막는다
     pickObs = new MutationObserver((recs) => {
@@ -1644,6 +1704,7 @@
     // 스크롤은 안쪽 컨테이너에서도 일어나므로 캡처 단계에서 듣는다.
     window.addEventListener("scroll", onPickScroll, true);
     window.addEventListener("resize", onPickScroll, true);
+    window.addEventListener("blur", onPickBlur);
     return true;
   }
 
@@ -1794,6 +1855,15 @@
     }
     if (msg?.type === "PICK_START") {
       sendResponse({ ok: state.diagnose ? startPicker() : false });
+    }
+    // 다른 프레임의 선택기 신호 (D117). 보낸 프레임에도 돌아오므로 같은 값이면 아무 일도 없다
+    if (msg?.type === "PICK_ALL" && (SAME_FRAME || window.top === window)) {
+      if (msg.on === true && SAME_FRAME) startPicker();
+      if (msg.on === false) stopPicker(true);
+      if (!picking) return;
+      if (msg.mode) setMode(msg.mode, true);
+      if (msg.status && !SAME_FRAME) showStatus(msg.status);
+      if (msg.up) pickFrameUp(msg.up, msg.x, msg.y);
     }
     if (msg?.type === "PICK_STOP") {
       stopPicker();
