@@ -39,7 +39,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 /* ---------- 광고와 함께 열린 새 탭 (F12, D113) ---------- */
 // 재생 단추가 새 탭 광고를 열고 곧바로 영상 광고를 튼다. 영상 광고를 넘길 때 그 탭이 직전에 연 탭을 닫는다.
 // openerTabId 는 tabs 권한 없이 읽히고 noopener 로 연 탭에도 붙는다(Q140). 새 탭 주소는 보지 않는다
-const AD_TAB_WINDOW = 2000;
+// 탭을 먼저 열고 광고 영상을 받아 틀어서, 느린 망에서는 그 사이가 몇 초 걸린다. 플레이어는 8초 안에 못 틀면 포기한다 (D118)
+const AD_TAB_WINDOW = 10000;
 const openedTabs = new Map();   // 새 탭 id → [연 탭 id, 생긴 시각, 앞으로 온 적 있음]
 chrome.tabs.onCreated.addListener((tab) => {
   const now = Date.now();

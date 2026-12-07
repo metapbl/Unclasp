@@ -314,7 +314,7 @@ test.describe("F12 광고 대기 단추", () => {
   });
 });
 
-// D113: 재생 단추가 새 탭 광고를 열고 곧바로 플레이어 광고를 트는 형태. 광고를 넘길 때 그 탭이 직전 2초 안에 연 탭을 닫는다
+// D113: 재생 단추가 새 탭 광고를 열고 곧바로 플레이어 광고를 트는 형태. 광고를 넘길 때 그 탭이 직전 10초 안에 연 탭을 닫는다 (D118)
 test.describe("F12 광고와 함께 열린 새 탭", () => {
   const start = async ({ context, open, serve }, wait = 0) => {
     await serve({ "/pop": `<!doctype html><title>pop</title><p>새 탭</p>` });
@@ -335,8 +335,14 @@ test.describe("F12 광고와 함께 열린 새 탭", () => {
     await expect.poll(() => pop.isClosed()).toBe(true);
   });
 
+  // 느린 망에서 광고 영상이 늦게 와도 닫는다 (D118)
+  test("새 탭을 연 뒤 4초 뒤에 나온 광고를 넘겨도 그 탭이 닫힌다", async ({ context, open, serve }) => {
+    const { pop } = await start({ context, open, serve }, 4000);
+    await expect.poll(() => pop.isClosed()).toBe(true);
+  });
+
   for (const [name, wait, stored] of [
-    ["새 탭을 연 뒤 2초가 지나 나온 광고를 넘겨도 그 탭은 남는다", 2500, {}],
+    ["새 탭을 연 뒤 10초가 지나 나온 광고를 넘겨도 그 탭은 남는다", 10500, {}],
     ["이 사이트 광고 차단 OFF 면 새 탭이 남는다", 0, { "s:uc.test": { adblock: false } }]
   ]) test(name, async ({ context, open, serve, store }) => {
     await store.set(stored);

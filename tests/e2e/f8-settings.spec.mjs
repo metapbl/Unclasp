@@ -594,6 +594,18 @@ test.describe("삭제 확인창 (D036)", () => {
       ["badge off", "현재 페이지에서 일치하는 요소가 없습니다. 사이트 구조가 바뀌었을 수 있습니다."],
       ["badge bad", "이 선택자는 적용되지 않습니다."]]);
   });
+
+  // D119: 같은 호스트 iframe 안 요소도 센다. 다른 호스트 iframe 은 세지 않는다
+  test("팝업 배지는 같은 호스트 iframe 안 요소까지 센다", async ({ context, extensionId, worker, open, serve, store }) => {
+    await store.set({ [KEY]: { selectors: ["#a", "#in", "#far"] } });
+    await serve({ "/in": `<!doctype html><p id="in">안</p><p id="a">안 a</p>` });
+    await context.route("http://far.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<p id="far">밖</p>` }));
+    const page = await open(`<p id="a">가</p><iframe id="f" src="/in"></iframe><iframe src="http://far.test/"></iframe>`);
+    await page.frameLocator("#f").locator("#in").waitFor({ state: "attached" });
+    const popup = await popupFor(context, extensionId, page, worker);
+    await expect(popup.locator("#sels .s .badge")).toHaveText(["2건", "1건", "적용 안 됨"]);
+    await expect(popup.locator("#count")).toContainText("내 규칙 3개");
+  });
 });
 
 // D076: 다른 내 선택자에 걸린 요소 안에만 맞는 선택자는 "중복"

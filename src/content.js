@@ -966,6 +966,10 @@
       return l.hostname === HOST && /^https?:$/.test(l.protocol);
     } catch { return false; }
   }
+  // 이 문서와 그 안의 같은 호스트 iframe 문서들 (D119)
+  function sameDocs(doc) {
+    return [doc, ...[...doc.querySelectorAll("iframe, frame")].filter(sameFrame).flatMap((f) => sameDocs(f.contentDocument))];
+  }
   // 선택기 신호를 배경을 거쳐 탭의 모든 프레임에 보낸다 (D117)
   const pickAll = (m) => chrome.runtime.sendMessage({ type: "PICK_ALL", ...m }).catch(() => {});
 
@@ -1818,9 +1822,12 @@
         const o = conf ? (conf.sites[HOST] || {}) : {};
         const list = Array.isArray(o.selectors) ? o.selectors : [];
 
+        // 내 규칙 건수는 선택기가 켜지는 같은 호스트 iframe 안까지 센다 (D119)
+        const docs = sameDocs(document);
+        const all = (sel) => docs.flatMap((d) => [...d.querySelectorAll(sel)]);
         const detail = list.map((sel) => {
           let n = 0, bad = false;
-          try { n = document.querySelectorAll(sel).length; } catch { bad = true; }
+          try { n = all(sel).length; } catch { bad = true; }
           return { sel, n, bad };
         });
 
@@ -1828,13 +1835,13 @@
         // D076: 맞는 요소가 모두 다른 내 선택자에 걸린 요소의 자손이면 그 바깥 선택자
         for (const d of detail) {
           if (d.bad || d.n === 0) continue;
-          const els = [...document.querySelectorAll(d.sel)];
+          const els = all(d.sel);
           const outer = valid.find((o) => o !== d.sel && els.every((el) => el.parentElement?.closest(o)));
           if (outer) d.dup = outer;
         }
         let custom = 0;
         if (valid.length) {
-          try { custom = document.querySelectorAll(valid.join(",")).length; } catch { /* 무시 */ }
+          try { custom = all(valid.join(",")).length; } catch { /* 무시 */ }
         }
 
         sendResponse({
