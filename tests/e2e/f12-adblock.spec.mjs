@@ -366,6 +366,36 @@ test.describe("F12 광고와 함께 열린 새 탭", () => {
   });
 });
 
+// D120: 재생 단추가 보이지 않는 링크를 만들어 스크립트로 눌러 광고 탭을 여는 형태. 그 클릭을 취소한다
+test.describe("F12 광고 탭 열기 막기", () => {
+  const hidden = `<button id="go" onclick="const a = document.createElement('a'); a.href = '/pop'; a.target = '_blank';
+    a.rel = 'noreferrer'; document.body.appendChild(a); a.click(); a.remove()">재생</button>`;
+  // 페이지를 열고 target 을 누른 뒤 새로 생긴 탭 수
+  const tabs = async ({ context, serve, open }, body, target) => {
+    await serve({ "/pop": `<!doctype html><title>pop</title><p>새 탭</p>` });
+    const page = await open(body);
+    const before = context.pages().length;
+    await page.click(target);
+    await page.waitForTimeout(800);
+    return context.pages().length - before;
+  };
+  const visible = `<a id="v" href="/pop" target="_blank">기사</a>` +
+    `<button id="go2" onclick="document.getElementById('v').click()">열기</button>`;
+
+  test("스크립트가 누른 보이지 않는 새 탭 링크는 열리지 않는다", async ({ context, serve, open }) => {
+    expect(await tabs({ context, serve, open }, hidden, "#go")).toBe(0);
+  });
+
+  test("이 사이트 광고 차단 OFF 면 열린다", async ({ context, serve, open, store }) => {
+    await store.set({ "s:uc.test": { adblock: false } });
+    expect(await tabs({ context, serve, open }, hidden, "#go")).toBe(1);
+  });
+
+  for (const [name, target] of [["사람이 누른 보이는 새 탭 링크는 열린다", "#v"], ["스크립트가 누른 보이는 새 탭 링크도 열린다", "#go2"]]) {
+    test(name, async ({ context, serve, open }) => { expect(await tabs({ context, serve, open }, visible, target)).toBe(1); });
+  }
+});
+
 // 팝업을 탭으로 열고 대상 탭을 넣어 다시 그린다 (f8 popupFor 와 같은 방법)
 async function popupFor(context, extensionId, page, worker) {
   await page.bringToFront();

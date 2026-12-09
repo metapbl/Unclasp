@@ -817,6 +817,16 @@
   }
   for (const t of ["playing", "timeupdate"]) document.addEventListener(t, onMedia, true);
 
+  // 광고 탭 열기 막기 (D120). 플레이어가 보이지 않는 새 탭 링크를 만들어 a.click() 으로 광고 탭을 연다.
+  // 사람이 누르지 않았고 넓이 0 인 링크만 취소한다. window.open 은 여기서 못 막고 D113 이 닫는다
+  window.addEventListener("click", (e) => {
+    if (e.isTrusted || !state.adblock || !(e.target instanceof Element)) return;
+    const a = e.target.closest("a[href]");
+    if (!a || a.hasAttribute("download") || /^(_self|_top|_parent)?$/i.test(a.target)) return;
+    const r = a.getBoundingClientRect();
+    if (!r.width || !r.height) e.preventDefault();   // 빈 인라인 a 는 Chrome 에서 높이가 줄 높이라 넓이 0 으로 본다
+  }, true);
+
   // 건너뛰기 단추가 보이면 누른다 (D092). 광고 영상이 받아지지 않아 재생 이벤트가 없어도 단추는 뜬다.
   // 단추는 숨은 채 먼저 생기므로 보이는지 자주 본다. 건수는 단추마다 처음 누를 때만 센다
   const pressed = new WeakSet();

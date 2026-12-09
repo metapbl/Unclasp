@@ -65,6 +65,17 @@ suite("F12 광고 차단", (t) => {
     assert.equal(await poll(async () => (await t.driver.getAllWindowHandles()).length === 1), true);
   });
 
+  // D120: 스크립트가 누른 보이지 않는 새 탭 링크는 열리지 않고, 보이는 링크는 열린다
+  for (const [name, visible, want] of [["보이지 않는 새 탭 링크를 스크립트로 누르면 열리지 않는다", false, 1],
+    ["보이는 새 탭 링크를 스크립트로 누르면 열린다", true, 2]]) test(name, async () => {
+    t.server.serve({ "/pop": `<!doctype html><title>pop</title><p>새 탭</p>` });
+    await open(t, `<p>본문</p>`);
+    await t.driver.executeScript(`const a = document.createElement("a"); a.href = "/pop"; a.target = "_blank";
+      if (arguments[0]) a.textContent = "기사"; document.body.appendChild(a); a.click();`, visible);
+    await t.driver.sleep(800);
+    assert.equal((await t.driver.getAllWindowHandles()).length, want);
+  });
+
   test('"인트로 건너뛰기" 단추가 있는 틀의 video 는 건드리지 않는다', async () => {
     await open(t, layer("인트로 건너뛰기"));
     await play(t);
