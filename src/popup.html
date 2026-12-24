@@ -2,21 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="arche.css">
 <style>
   /* 시안 A 출처 색 (D047). 색은 진단 테두리 다섯 색과 그 바탕만 쓴다 */
   :root {
-    --bg: #ffffff; --ink: #1d2126; --muted: #69717c; --line: #dde1e6; --soft: #eef0f3;
-    --accent: #1a68d6; --on-accent: #fff; --danger: #c0392b; --knob: #fff; --track: #878e98;
+    --bg: var(--arche-surface); --ink: var(--arche-text); --muted: var(--arche-muted); --line: var(--arche-line2); --soft: var(--arche-raised);
+    --accent: var(--arche-accent); --on-accent: var(--arche-on-accent); --danger: var(--arche-danger); --knob: var(--arche-surface); --track: var(--arche-muted);
     --c-custom: #2d7ff9; --c-base: #e74c3c; --c-ex: #27ae60; --c-text: #e67e22; --c-will: #7f8c8d;
-    --ok-bg: #e8f1fe; --bad-bg: #fdecea;
     --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #1d2024; --ink: #e7e9ec; --muted: #9aa1ab; --line: #2e3238; --soft: #252930;
-      --accent: #5c9dff; --on-accent: #0d1420; --danger: #ef7a70; --knob: #e7e9ec; --track: #6b717a;
-      --ok-bg: #1c2b44; --bad-bg: #3a2220;
-    }
   }
   * { box-sizing: border-box; }
   body { width: 330px; margin: 0; padding: 14px; background: var(--bg); color: var(--ink);
@@ -39,7 +32,7 @@
   .sw { position: relative; display: inline-block; width: 36px; height: 20px; }
   .sw input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
   .sw input:disabled { cursor: default; }
-  .track { position: absolute; inset: 0; border-radius: 10px; background: var(--track); pointer-events: none; transition: background .15s; }
+  .track { position: absolute; inset: 0; border-radius: 10px; background: var(--track); pointer-events: none; transition: background .15s; forced-color-adjust: none; }
   .track::before { content: ""; position: absolute; width: 14px; height: 14px; left: 3px; top: 3px; border-radius: 50%;
                    background: var(--knob); transition: transform .15s; }
   input:checked + .track { background: var(--accent); }
@@ -56,7 +49,7 @@
   /* 진단 범례: 출처 비율 띠와 출처별 건수. 페이지의 테두리 색·모양과 같다 */
   #legend { display: none; margin: 8px 0 0; }
   #ratio { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 6px; background: var(--soft); }
-  #ratio span { flex: 0; }
+  #ratio span { flex: 0; forced-color-adjust: none; }
   .lgs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
   .lg { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
   .lg::before { content: ""; width: 18px; border-top: 2px dashed; margin-bottom: 3px; }
@@ -75,14 +68,14 @@
              border-left: 2px dashed var(--c-custom); }
   #sels .t { flex: 1; min-width: 0; font: 12px/1.4 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge { font-size: 12px; padding: 1px 6px; border-radius: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .badge.ok  { background: var(--ok-bg); color: var(--accent); }
-  .badge.off { background: var(--soft); color: var(--muted); }
-  .badge.bad { background: var(--bad-bg); color: var(--danger); }
+  .badge.ok  { background: var(--arche-sel); color: var(--arche-on-sel); forced-color-adjust: none; }
+  .badge.off { background: var(--soft); color: var(--arche-text2); }
+  .badge.bad { background: var(--danger); color: var(--arche-on-danger); forced-color-adjust: none; }
   #sels .x { border: none; background: none; color: var(--muted); font-size: 12px; line-height: 1; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
-  #sels .x:hover { color: var(--danger); background: var(--soft); }
+  #sels .x:hover { color: var(--ink); background: var(--soft); }
 
   .bar { display: flex; gap: 6px; margin-top: 12px; }
-  button.btn { font: inherit; font-size: 12px; padding: 5px 10px; border: 1px solid var(--line); background: var(--bg);
+  button.btn { font: inherit; font-size: 12px; padding: 5px 10px; border: 1px solid var(--muted); background: var(--bg);
                color: var(--ink); border-radius: 6px; cursor: pointer; }
   button.btn:hover:not(:disabled) { background: var(--soft); }
   button.btn:disabled { opacity: .45; cursor: default; }

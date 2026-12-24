@@ -1,0 +1,133 @@
+/* Arche Light/Dark theme 2.2.0 for the web. Copyright (c) 2026 metapbl. MIT License.
+   Values only: the app maps these variables and paints its controls.
+   Elements filled with accent, sel or danger need forced-color-adjust: none, or their text vanishes in high contrast.
+   Made with: --css --accent 1a68d6 --scope "#__uc_pick" */
+
+#__uc_pick {
+  color-scheme: light;
+  --arche-base: #ffffff;
+  --arche-surface: #f0f0f0;
+  --arche-raised: #e2e2e2;
+  --arche-btn: #f0f0f0;
+  --arche-btn2: #adadad;
+  --arche-line: #d3d3d3;
+  --arche-line2: #b6b6b6;
+  --arche-track: #b6b6b6;
+  --arche-text: #000000;
+  --arche-text2: #2b2b2b;
+  --arche-muted: #606060;
+  --arche-faint: #787878;
+  --arche-accent: #1a68d6;
+  --arche-accent2: #1553ab;
+  --arche-on-accent: #ffffff;
+  --arche-on-strong: #ffffff;
+  --arche-sel: #bad2f3;
+  --arche-on-sel: #000000;
+  --arche-ext: #003e92;
+  --arche-danger: #c8323c;
+  --arche-success: #1c7c44;
+  --arche-success2: #207c46;
+  --arche-warn: #946100;
+  --arche-on-danger: #ffffff;
+  --arche-border: 1px;
+  --arche-focus-ring: 2px;
+  --arche-button-radius: 6px;
+  --arche-button-padding-y: 6px;
+  --arche-button-padding-x: 14px;
+  --arche-input-radius: 4px;
+  --arche-input-padding-y: 4px;
+  --arche-input-padding-x: 8px;
+  --arche-card-radius: 6px;
+  --arche-bar-radius: 3px;
+  --arche-bar-height: 6px;
+  --arche-row-height: 22px;
+}
+
+@media (prefers-color-scheme: dark) {
+  #__uc_pick:not([data-theme="light"]) {
+    color-scheme: dark;
+    --arche-base: #2d2d2d;
+    --arche-surface: #1e1e1e;
+    --arche-raised: #2c2c2c;
+    --arche-btn: #3c3c3c;
+    --arche-btn2: #5d5d5d;
+    --arche-line: #393939;
+    --arche-line2: #545454;
+    --arche-track: #545454;
+    --arche-text: #ffffff;
+    --arche-text2: #d6d6d6;
+    --arche-muted: #a5a5a5;
+    --arche-faint: #9d9d9d;
+    --arche-accent: #5f95e2;
+    --arche-accent2: #7faae8;
+    --arche-on-accent: #1e1e1e;
+    --arche-on-strong: #1e1e1e;
+    --arche-sel: #273f60;
+    --arche-on-sel: #ffffff;
+    --arche-ext: #99ebff;
+    --arche-danger: #db787e;
+    --arche-success: #50a473;
+    --arche-success2: #37a966;
+    --arche-warn: #bb8e38;
+    --arche-on-danger: #1e1e1e;
+  }
+}
+
+#__uc_pick[data-theme="dark"] {
+  color-scheme: dark;
+  --arche-base: #2d2d2d;
+  --arche-surface: #1e1e1e;
+  --arche-raised: #2c2c2c;
+  --arche-btn: #3c3c3c;
+  --arche-btn2: #5d5d5d;
+  --arche-line: #393939;
+  --arche-line2: #545454;
+  --arche-track: #545454;
+  --arche-text: #ffffff;
+  --arche-text2: #d6d6d6;
+  --arche-muted: #a5a5a5;
+  --arche-faint: #9d9d9d;
+  --arche-accent: #5f95e2;
+  --arche-accent2: #7faae8;
+  --arche-on-accent: #1e1e1e;
+  --arche-on-strong: #1e1e1e;
+  --arche-sel: #273f60;
+  --arche-on-sel: #ffffff;
+  --arche-ext: #99ebff;
+  --arche-danger: #db787e;
+  --arche-success: #50a473;
+  --arche-success2: #37a966;
+  --arche-warn: #bb8e38;
+  --arche-on-danger: #1e1e1e;
+}
+
+/* High contrast: system colors, whatever data-theme says */
+@media (forced-colors: active) {
+  #__uc_pick, #__uc_pick:not([data-theme="light"]), #__uc_pick[data-theme="dark"] {
+    color-scheme: light dark;
+    --arche-base: Canvas;
+    --arche-surface: Canvas;
+    --arche-raised: Canvas;
+    --arche-btn: ButtonFace;
+    --arche-btn2: CanvasText;
+    --arche-line: CanvasText;
+    --arche-line2: CanvasText;
+    --arche-track: CanvasText;
+    --arche-text: CanvasText;
+    --arche-text2: CanvasText;
+    --arche-muted: CanvasText;
+    --arche-faint: GrayText;
+    --arche-accent: Highlight;
+    --arche-accent2: Highlight;
+    --arche-on-accent: HighlightText;
+    --arche-on-strong: HighlightText;
+    --arche-sel: Highlight;
+    --arche-on-sel: HighlightText;
+    --arche-ext: LinkText;
+    --arche-danger: CanvasText;
+    --arche-on-danger: Canvas;
+    --arche-success: CanvasText;
+    --arche-success2: CanvasText;
+    --arche-warn: CanvasText;
+  }
+}

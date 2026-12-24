@@ -25,6 +25,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "AD_START") closeAdTabs(id);
   // 선택기 신호를 그 탭의 모든 프레임에 돌린다. 받는 쪽이 같은 호스트인지 가린다 (D117)
   if (msg?.type === "PICK_ALL") chrome.tabs.sendMessage(id, msg).catch(() => {});
+  // 선택기 막대의 Arche 테마 (D121). 콘텐츠 스크립트가 확장 파일을 직접 읽으려면 web_accessible_resources 가 필요하다
+  if (msg?.type === "PICK_CSS") {
+    fetch(chrome.runtime.getURL("arche-pick.css")).then((r) => r.text())
+      .then((css) => reply({ css }), () => reply({}));
+    return true;
+  }
   // Firefox·토르의 평소 숨김. 사용자 시트는 페이지 DOM 에 드러나지 않는다 (D044). 새 것을 넣은 뒤 옛 것을
   // 지워 그 사이에 숨김이 풀리지 않게 한다. 지우기는 넣을 때와 같은 글자여야 한다
   if (msg?.type === "CSS") {

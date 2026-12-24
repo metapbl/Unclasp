@@ -1,4 +1,5 @@
 // F11 화면 — 재구성 전 지금 화면의 조작·다크 모드·접근성 고정 (특성 테스트, D022)
+import { pathToFileURL } from "node:url";
 import { test, expect } from "./fixtures.mjs";
 
 // 광고 차단이 맨 위에 더해졌다 (D089)
@@ -215,5 +216,57 @@ test.describe("F11 화면", () => {
       for (const el of await sw.all())
         expect(await el.evaluate((e) => e.getAttribute("role") || e.type)).toMatch(role);
     }
+  });
+});
+
+test.describe("F11 Arche 테마 (D121)", () => {
+  const startPicker = (worker) => worker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return (await chrome.tabs.sendMessage(tab.id, { type: "PICK_START" }, { frameId: 0 })).ok;
+  });
+
+  // 확장 페이지에서는 forcedColors 흉내가 미디어 쿼리만 바꾸고 색을 덮어쓰지 않아 파일로 연다
+  test("팝업: 고대비에서 켠·끈 스위치 트랙이 바탕과 다르다", async ({ context }) => {
+    const popup = await context.newPage();
+    await popup.emulateMedia({ forcedColors: "active" });
+    await popup.goto(pathToFileURL("src/popup.html").href);
+    const res = await popup.evaluate(() => {
+      const [a, b] = document.querySelectorAll(".sw input");
+      a.checked = true;
+      b.checked = false;
+      const t = (el) => getComputedStyle(el.nextElementSibling).backgroundColor;
+      return { bg: getComputedStyle(document.body).backgroundColor, on: t(a), off: t(b) };
+    });
+    expect(res.on).not.toBe(res.bg);
+    expect(res.off).not.toBe(res.bg);
+  });
+
+  test("선택기를 켜도 페이지의 글자·바탕·글꼴·color-scheme 이 그대로이고 테마 변수는 막대에만 있다", async ({ context, extensionId, open, worker, diag }) => {
+    // 열린 팝업이 배경으로 가는 답을 가로채지 않아야 한다
+    await (await context.newPage()).goto(`chrome-extension://${extensionId}/popup.html`);
+    const page = await open(`<style>body{color:rgb(1,2,3);background:rgb(250,240,230);font-family:serif;color-scheme:light}</style>` +
+      `<div id="a" style="min-height:40px">a</div>`);
+    await page.bringToFront();
+    const look = () => page.evaluate(() => {
+      const cs = getComputedStyle(document.body);
+      return [cs.color, cs.backgroundColor, cs.fontFamily, cs.colorScheme, cs.getPropertyValue("--arche-surface")];
+    });
+    await diag(page, true);
+    const before = await look();
+    expect(await startPicker(worker)).toBe(true);
+    await expect.poll(() => page.locator("#__uc_bar").evaluate((e) => getComputedStyle(e).getPropertyValue("--arche-surface"))).not.toBe("");
+    expect(await look()).toEqual(before);
+    expect(before[4]).toBe("");
+  });
+
+  test("선택기를 쓰지 않으면 페이지가 만든 #__uc_pick 에 테마 변수가 없다", async ({ open }) => {
+    const page = await open(`<p>본문</p>`);
+    const v = await page.evaluate(() => {
+      const d = document.createElement("div");
+      d.id = "__uc_pick";
+      document.body.appendChild(d);
+      return getComputedStyle(d).getPropertyValue("--arche-surface");
+    });
+    expect(v).toBe("");
   });
 });

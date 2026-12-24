@@ -1676,6 +1676,7 @@
 
     pickUI = document.createElement("div");
     pickUI.id = "__uc_pick";
+    pickUI.dataset.theme = "dark";
     pickUI.innerHTML = `
       <style>
         #__uc_box{position:fixed;z-index:2147483646;pointer-events:none;
@@ -1686,11 +1687,11 @@
         #__uc_bar{position:fixed;z-index:2147483647;pointer-events:none;
           left:50%;transform:translateX(-50%);bottom:16px;width:max-content;max-width:min(720px,92vw);
           box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:8px 14px;
-          background:rgba(29,33,38,.96);border-left:4px solid #2d7ff9;border-radius:10px;
+          background:var(--arche-surface);border:1px solid transparent;border-left:4px solid #2d7ff9;border-radius:10px;
           box-shadow:0 6px 24px rgba(0,0,0,.25);text-align:left;}
         #__uc_bar:has(#__uc_status[data-mode="ex"]){border-left-color:#27ae60;}
-        #__uc_status{font:600 13px/1.5 system-ui,sans-serif;color:#fff;}
-        #__uc_guide{font:12px/1.5 system-ui,sans-serif;color:#c4c9d0;}
+        #__uc_status{font:600 13px/1.5 system-ui,sans-serif;color:var(--arche-text);}
+        #__uc_guide{font:12px/1.5 system-ui,sans-serif;color:var(--arche-text2);}
         .__uc_shield{position:fixed;z-index:2147483645;pointer-events:auto;}
       </style>
       <div id="__uc_box"></div>
@@ -1700,6 +1701,14 @@
         <div id="__uc_guide"></div>
       </div>`;
     document.documentElement.appendChild(pickUI);
+    // Arche 테마 변수 (D121). manifest css 로 모든 페이지에 실으면 페이지가 확장을 알아챌 수 있다 (D013)
+    const ui = pickUI;
+    chrome.runtime.sendMessage({ type: "PICK_CSS" }).then((res) => {
+      if (!res?.css || pickUI !== ui) return;
+      const st = document.createElement("style");
+      st.textContent = res.css;
+      ui.prepend(st);
+    }, () => {});
     if (SAME_FRAME) pickUI.querySelector("#__uc_bar").style.display = "none";
     else pickAll({ on: true });
     showGuide(modeHint());

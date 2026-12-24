@@ -20,6 +20,15 @@ suite("F7 요소 선택기", (t) => {
     assert.equal((await outline("#t"))[0], "rgb(45, 127, 249)");
   });
 
+  test("막대에만 Arche 테마 변수가 실리고 페이지 body 에는 없다 (D121)", async () => {
+    await open(t, `<p id="t">가</p>`);
+    await pick(t.driver);
+    const v = (css) => t.driver.executeScript(
+      "return getComputedStyle(document.querySelector(arguments[0])).getPropertyValue('--arche-surface')", css);
+    assert.ok(await poll(async () => (await v("#__uc_bar")) !== ""));
+    assert.equal(await v("body"), "");
+  });
+
   test("e 모드에서 링크를 조준하면 기본 규칙에 걸린 가장 가까운 조상 div 가 예외로 저장되고 초록 실선이 된다", async () => {
     await open(t, `<div class="ad-banner" id="outer"><div class="ad-banner" id="ad"><p><a id="l" href="#">링크</a></p></div></div>`);
     await pick(t.driver);

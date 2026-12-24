@@ -346,9 +346,12 @@ async function showCount() {
     });
   }
 
-  // 단축키 처리가 끝났다. 진단은 위의 session 변경으로 다시 그린다
-  chrome.runtime.onMessage.addListener(async (msg) => {
-    if (msg?.type !== "COMMAND_DONE" || msg.tabId !== tabId) return;
+  // 단축키 처리가 끝났다. 진단은 위의 session 변경으로 다시 그린다.
+  // async 로 두면 돌려준 Promise 가 응답이 되어, 팝업이 열린 동안 배경에 가는 콘텐츠 메시지의 답을 가로챈다 (D121)
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === "COMMAND_DONE" && msg.tabId === tabId) commandDone(msg);
+  });
+  async function commandDone(msg) {
     if (msg.cmd === "toggle-banner") {
       paint(await read());
       await showCount();
@@ -357,7 +360,7 @@ async function showCount() {
       if ((await ask({ type: "COUNT" }))?.picking) window.close();
       else await showCount();
     }
-  });
+  }
 
   // 이 사이트의 모든 설정과 규칙 삭제
   document.getElementById("reset").addEventListener("click", async () => {
